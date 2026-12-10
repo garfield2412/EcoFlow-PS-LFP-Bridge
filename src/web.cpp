@@ -9,6 +9,8 @@
 #include "wi-fi.h"
 #include "mqtt.h"
 #include "bms.h"
+#include "bms_parameters.h"
+#include "monitoring.h"
 #include "ecoflow.h"
 
 // ----------------------------------------------------------------------------
@@ -33,7 +35,72 @@ static String jsonEscape(const String &s) {
   return out;
 }
 
+// Shared by the HTTP snapshot and live WebSocket stream. Cell indices are zero-based.
+// Bounded telemetry for the original maximum cell/sensor counts.
+static constexpr size_t CELL_JSON_SIZE = 1024 + BMS_MAX_CELLS * 7;
+static void formatCellReadings(char *out, size_t capacity) {
+  const unsigned count = min((unsigned)bms.get_num_cells(), (unsigned)BMS_MAX_CELLS);
+  uint16_t cells[BMS_MAX_CELLS];
+  uint16_t minMv = UINT16_MAX, maxMv = 0;
+  bool complete = count > 0;
+  for (unsigned i = 0; i < count; ++i) {
+    const float voltage = bms.get_cell_voltage(i);
+    cells[i] = isfinite(voltage) && voltage > 0 && voltage <= 65.535f
+      ? (uint16_t)lroundf(voltage * 1000.0f) : 0;
+    if (!cells[i]) complete = false;
+    if (cells[i] < minMv) minMv = cells[i];
+    if (cells[i] > maxMv) maxMv = cells[i];
+  }
+  size_t used = snprintf(out, capacity, "\"cell_count\":%u,\"cells_mv\":[", count);
+  for (unsigned i = 0; i < count; ++i) {
+    used += snprintf(out + used, capacity - used, "%s", i ? "," : "");
+    used += cells[i] ? snprintf(out + used, capacity - used, "%u", cells[i])
+                    : snprintf(out + used, capacity - used, "null");
+  }
+  if (complete) {
+    used += snprintf(out + used, capacity - used,
+      "],\"min_cell_mv\":%u,\"max_cell_mv\":%u,\"cell_delta_mv\":%u",
+      minMv, maxMv, maxMv - minMv);
+  } else {
+    used += snprintf(out + used, capacity - used,
+      "],\"min_cell_mv\":null,\"max_cell_mv\":null,\"cell_delta_mv\":null");
+  }
+  char basicAge[16] = "null", cellsAge[16] = "null";
+  if (bms.has_basic_reading()) snprintf(basicAge, sizeof(basicAge), "%lu", (unsigned long)bms.basic_age_ms());
+  if (bms.has_cell_reading()) snprintf(cellsAge, sizeof(cellsAge), "%lu", (unsigned long)bms.cells_age_ms());
+  used += snprintf(out + used, capacity - used,
+    ",\"basic_age_ms\":%s,\"cells_age_ms\":%s,\"protection_bits\":%u,\"fw_version\":\"%s\",\"fw_build\":\"%s %s\"",
+    basicAge, cellsAge, bms.protection_bits(), FW_VERSION, __DATE__, __TIME__);
+  used += snprintf(out + used, capacity - used, ",\"balancing\":[");
+  for (unsigned i = 0; i < count; ++i) {
+    used += snprintf(out + used, capacity - used, "%s%s", i ? "," : "",
+      bms.has_basic_reading() ? (bms.get_balance_status(i) ? "true" : "false") : "null");
+  }
+  const unsigned sensors = bms.has_basic_reading() ? min((unsigned)bms.get_num_ntcs(), (unsigned)BMS_MAX_NTCs) : 0;
+  char primary[16] = "null";
+  used += snprintf(out + used, capacity - used, "],\"temperatures_c\":[");
+  for (unsigned i = 0; i < sensors; ++i) {
+    const float t = bms.get_ntc_temperature(i);
+    char value[16] = "null";
+    if (isfinite(t) && t > -273.0f) snprintf(value, sizeof(value), "%.1f", t);
+    if (i == 0) snprintf(primary, sizeof(primary), "%s", value);
+    used += snprintf(out + used, capacity - used, "%s%s", i ? "," : "", value);
+  }
+  used += snprintf(out + used, capacity - used, "],\"temperature\":%s", primary);
+  if (bms.has_basic_reading()) {
+    snprintf(out + used, capacity - used,
+      ",\"remaining_capacity_ah\":%.2f,\"nominal_capacity_ah\":%.2f,\"cycle_count\":%u,\"charge_mosfet\":%s,\"discharge_mosfet\":%s",
+      bms.get_balance_capacity(), bms.get_rate_capacity(), bms.get_cycle_count(),
+      bms.get_charge_mosfet_status() ? "true" : "false", bms.get_discharge_mosfet_status() ? "true" : "false");
+  } else {
+    snprintf(out + used, capacity - used,
+      ",\"remaining_capacity_ah\":null,\"nominal_capacity_ah\":null,\"cycle_count\":null,\"charge_mosfet\":null,\"discharge_mosfet\":null");
+  }
+}
+
 void setupServerRoutes(AsyncWebServer &server) {
+  bmsParametersRoutes(server);
+  monitoringRoutes(server);
 
   server.on("/api/wifi", HTTP_POST, [](AsyncWebServerRequest* r){
     auto getS = [&](const char* n)->String{
@@ -145,25 +212,17 @@ void setupServerRoutes(AsyncWebServer &server) {
     int soc = (int)  bms.get_state_of_charge();
     float v = bms.get_voltage();
     float c = bms.get_current();
-    float t = bms.get_ntc_temperature(0);
 
-    uint16_t minMv = 0, maxMv = 0;
-    int n = (int) bms.get_num_cells();
-
-    for (int i = 1; i <= n; i++) {
-      float cv = bms.get_cell_voltage(i); // volts
-      uint16_t mv = (uint16_t) lround(cv * 1000.0f);
-      if (i == 1 || mv < minMv) minMv = mv;
-      if (mv > maxMv) maxMv = mv;
-    }
+    char cells[CELL_JSON_SIZE];
+    formatCellReadings(cells, sizeof(cells));
 
     String json = "{";
     json += "\"soc\":" + String(soc) + ",";
     json += "\"voltage\":" + String(v, 3) + ",";
     json += "\"current\":" + String(c, 3) + ",";
-    json += "\"temperature\":" + String(t, 1) + ",";
-    json += "\"min_cell_mv\":" + String(minMv) + ",";
-    json += "\"max_cell_mv\":" + String(maxMv);
+    json += "\"cell_frame_bytes\":" + String(bms.get_cell_frame_bytes()) + ",";
+    json += "\"protection_status\":" + String(bms.get_protection_status_summary()) + ",";
+    json += cells;
     json += "}";
 
     request->send(200, "application/json", json);
@@ -449,14 +508,15 @@ static void sendBMSReadings() {
   const float voltage = bms.get_voltage();
   const float current = bms.get_current();
   const int   soc     = bms.get_state_of_charge();
-  const int   temp    = bms.get_ntc_temperature(0);
   const int   chg     = (int)config.chgruntime;
   const int   dis     = (int)config.disruntime;
 
-  char json[160];
+  char cells[CELL_JSON_SIZE];
+  formatCellReadings(cells, sizeof(cells));
+  char json[160 + CELL_JSON_SIZE];
   snprintf(json, sizeof(json),
-    "{\"soc\":%d,\"voltage\":%.2f,\"current\":%.2f,\"temperature\":%d,\"chgruntime\":%d,\"disruntime\":%d}",
-    soc, voltage, current, temp, chg, dis);
+    "{\"soc\":%d,\"voltage\":%.2f,\"current\":%.2f,\"chgruntime\":%d,\"disruntime\":%d,%s}",
+    soc, voltage, current, chg, dis, cells);
 
   size_t n = strlen(json);
   if (auto *mb = wsBms.makeBuffer(n)) {
@@ -510,27 +570,45 @@ void webTick() {
   }
 }
 
+// Always fetch the current UI after an OTA filesystem update.
+static void sendUiPage(AsyncWebServerRequest *request, const char *path) {
+  if (!SPIFFS.exists(path)) { request->send(404, "text/plain", "File not found"); return; }
+  auto *response = request->beginResponse(SPIFFS, path, "text/html");
+  response->addHeader("Cache-Control", "no-store, max-age=0");
+  response->addHeader("Pragma", "no-cache");
+  request->send(response);
+}
+
 void webSetupStaticRoutes(AsyncWebServer& server) {
 
   // Serve SPIFFS pages
+  server.on("/events", HTTP_GET, [](AsyncWebServerRequest *request){ sendUiPage(request, "/events.html"); });
+  server.on("/diagnostics", HTTP_GET, [](AsyncWebServerRequest *request){ sendUiPage(request, "/diagnostics.html"); });
+  server.on("/powerstream", HTTP_GET, [](AsyncWebServerRequest *request){ sendUiPage(request, "/powerstream.html"); });
+  server.on("/bms_parameters", HTTP_GET, [](AsyncWebServerRequest *request){
+    sendUiPage(request, "/bms_parameters.html");
+  });
+  server.on("/bms_parameters.html", HTTP_GET, [](AsyncWebServerRequest *request){
+    sendUiPage(request, "/bms_parameters.html");
+  });
   server.on("/", HTTP_GET, [](AsyncWebServerRequest* request){
     if (!SPIFFS.exists("/index.html")) { request->send(404, "text/plain", "File not found"); return; }
-    request->send(SPIFFS, "/index.html", "text/html");
+    sendUiPage(request, "/index.html");
   });
 
   server.on("/log", HTTP_GET, [](AsyncWebServerRequest* request){
     if (!SPIFFS.exists("/canlog_streaming.html")) { request->send(404, "text/plain", "File not found"); return; }
-    request->send(SPIFFS, "/canlog_streaming.html", "text/html");
+    sendUiPage(request, "/canlog_streaming.html");
   });
 
   server.on("/debug", HTTP_GET, [](AsyncWebServerRequest* request){
     if (!SPIFFS.exists("/debug_streaming.html")) { request->send(404, "text/plain", "File not found"); return; }
-    request->send(SPIFFS, "/debug_streaming.html", "text/html");
+    sendUiPage(request, "/debug_streaming.html");
   });
 
   server.on("/bms_readings", HTTP_GET, [](AsyncWebServerRequest* request){
     if (!SPIFFS.exists("/bms_readings.html")) { request->send(404, "text/plain", "File not found"); return; }
-    request->send(SPIFFS, "/bms_readings.html", "text/html");
+    sendUiPage(request, "/bms_readings.html");
   });
 
   // CAN stats
@@ -605,7 +683,7 @@ void webSetupStaticRoutes(AsyncWebServer& server) {
       }
     }
 
-    // Temperature (°C)
+    // Temperature (Â°C)
     {
       String st = getS("temp");
       if (st.length()) {
@@ -658,7 +736,7 @@ void webSetupStaticRoutes(AsyncWebServer& server) {
     }
 
     Serial.printf(
-      "Updated via POST → volt=%u mV, chgvolt=%u mV, temp=%d C, soc=%u%%, chg=%u min, dis=%u min\n",
+      "Updated via POST â†’ volt=%u mV, chgvolt=%u mV, temp=%d C, soc=%u%%, chg=%u min, dis=%u min\n",
       (unsigned)config.volt,
       (unsigned)config.chgvolt,
       (int8_t)config.temp,
@@ -671,7 +749,7 @@ void webSetupStaticRoutes(AsyncWebServer& server) {
   });
 
   // Serve entire SPIFFS as static (optional) and set default file
-  server.serveStatic("/", SPIFFS, "/").setDefaultFile("/index.html");
+  server.serveStatic("/", SPIFFS, "/").setDefaultFile("/index.html").setCacheControl("no-store");
 
   // 404 handler
   server.onNotFound([](AsyncWebServerRequest *req){

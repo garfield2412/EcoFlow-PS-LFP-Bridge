@@ -12,6 +12,7 @@
 #include "ecoflow.h"
 #include "web.h"
 #include "ota.h"
+#include "monitoring.h"
 
 // -----------------------------------------------------------------------------
 // Configuration
@@ -102,4 +103,5 @@ void loop() {
 
   webTick();
   canTxSequencerTick();
+  monitoringTick();
 }

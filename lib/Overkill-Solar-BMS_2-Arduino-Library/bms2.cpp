@@ -76,6 +76,8 @@ void OverkillSolarBms2::begin(Stream *port) {
     #ifdef BMS_OPTION_DEBUG
         // Serial.println("OverkillSolarBMS Begin!");
     #endif
+    m_received_basic = false;
+    m_received_cells = false;
     m_serial = port;
     m_is_initialized = true;
     m_rx_state = BMS_STATE_WAIT_FOR_START_BYTE;
@@ -162,17 +164,17 @@ float OverkillSolarBms2::get_current() {
     // Serial.print("Scaled current: ");
     // Serial.print((float)m_0x03_basic_info.current * 0.01, DEC);
     // Serial.println(" A");
-    return (float)m_0x03_basic_info.current * 0.01;
+    return (float)m_0x03_basic_info.current * ((m_0x03_basic_info.mosfet_status & 0x80) ? 0.1f : 0.01f);
 }
 
 float OverkillSolarBms2::get_balance_capacity() {
     // Capacity is stored internally as a uint16_t in units of 10mAh
-    return m_0x03_basic_info.balance_capacity * 0.01;
+    return m_0x03_basic_info.balance_capacity * ((m_0x03_basic_info.mosfet_status & 0x80) ? 0.1f : 0.01f);
 }
 
 float OverkillSolarBms2::get_rate_capacity() {
     // Capacity is stored internally as a uint16_t in units of 10mAh
-    return m_0x03_basic_info.rate_capacity * 0.01;
+    return m_0x03_basic_info.rate_capacity * ((m_0x03_basic_info.mosfet_status & 0x80) ? 0.1f : 0.01f);
 }
 
 uint16_t OverkillSolarBms2::get_cycle_count() {
@@ -1253,26 +1255,7 @@ void OverkillSolarBms2::query_0x03_basic_info() {
         // Serial.println("Query 0x03 Basic Info");
     #endif
 
-    // CLear data before read
-    m_0x03_basic_info.voltage = 0;
-    m_0x03_basic_info.current = 0;
-    m_0x03_basic_info.balance_capacity = 0;
-    m_0x03_basic_info.rate_capacity = 0;
-    m_0x03_basic_info.cycle_count = 0;
-    m_0x03_basic_info.production_date = 0;
-    m_0x03_basic_info.balance_status = 0;
-    m_0x03_basic_info.protection_status = 0;
-    m_0x03_basic_info.software_version = 0;
-    m_0x03_basic_info.remaining_soc = 0;
-    m_0x03_basic_info.mosfet_status = 0;
-    m_0x03_basic_info.num_cells = 0;
-    m_0x03_basic_info.num_ntcs = 0;
-
-    for (uint8_t i=0; i<BMS_MAX_NTCs; i++) {
-        m_0x03_basic_info.ntc_temps[i] = 0;
-    }
-
-
+    // Retain the last successful reading while a query is pending or times out.
     uint8_t length = 0;
     uint8_t *data = NULL;
 
@@ -1296,6 +1279,7 @@ void OverkillSolarBms2::query_0x03_basic_info() {
             if (millis() - t0 >= BMS_TIMEOUT ) {
                 m_param_success = false;
                 m_param_timeout = true;
+                ++m_link_diagnostics.timeouts;
                 break;
             }
         }
@@ -1316,11 +1300,7 @@ void OverkillSolarBms2::query_0x04_cell_voltages() {
         // Serial.println("Query 0x04 Cell Voltages");
     #endif
 
-    // Clear register before read
-    for (uint8_t i=0; i<BMS_MAX_CELLS; i++) {
-        m_0x04_cell_voltages[i] = 0;
-    }
-
+    // Retain last successful cells; response timestamps expose stale data.
     uint8_t length = 0;
     uint8_t *data = NULL;
     write(BMS_READ, BMS_REG_CELL_VOLTAGES, data, length);
@@ -1340,6 +1320,7 @@ void OverkillSolarBms2::query_0x04_cell_voltages() {
         if (millis() - t0 >= BMS_TIMEOUT ) {
             m_param_success = false;
             m_param_timeout = true;
+                ++m_link_diagnostics.timeouts;
             break;
         }
     }
@@ -1572,6 +1553,28 @@ void OverkillSolarBms2::write_temperature_param(uint8_t cmd_code, float value, b
 }
 
 
+bool OverkillSolarBms2::read_parameter_block(uint16_t first, uint8_t count, uint16_t *values) {
+    if (!values || !count || count > 16 || (3 + 2 * count) > BMS_MAX_RX_DATA_LEN) return false;
+    m_readonly_first = first;
+    m_readonly_count = count;
+    m_readonly_values = values;
+    m_readonly_done = false;
+    m_readonly_waiting = true;
+    uint8_t query[3] = {(uint8_t)(first >> 8), (uint8_t)first, count};
+    write(BMS_READ, 0xFA, query, sizeof(query));
+    const uint32_t started = millis();
+    do {
+        serial_rx_task();
+        if (m_readonly_done) break;
+        delay(1);
+    } while ((uint32_t)(millis() - started) < 500);
+    m_readonly_waiting = false;
+    m_readonly_values = nullptr;
+    if (m_readonly_done) ++m_link_diagnostics.parameter_blocks;
+    else ++m_link_diagnostics.timeouts;
+    return m_readonly_done;
+}
+
 bool OverkillSolarBms2::param_success() {
     return m_param_success;
 }
@@ -1611,6 +1614,7 @@ uint16_t OverkillSolarBms2::atomic_param_read(uint8_t cmd_code, uint32_t timeout
         // Timeout if it took too long
         if (millis() - t0 >= timeout ) {
             m_param_timeout = true;
+                ++m_link_diagnostics.timeouts;
             break;
         }
     }
@@ -1627,6 +1631,10 @@ uint16_t OverkillSolarBms2::atomic_param_read(uint8_t cmd_code) {
 
 // Write to BMS
 void OverkillSolarBms2::write(uint8_t rw, uint8_t command_code, uint8_t* data, uint8_t length) {
+    ++m_link_diagnostics.requests;
+    if (rw == BMS_READ) ++m_link_diagnostics.read_requests; else ++m_link_diagnostics.write_requests;
+    m_link_diagnostics.last_tx_ms = millis();
+    m_link_diagnostics.last_tx_command = command_code;
      // transmit request
 		if (_preTransmission)
 		{
@@ -1745,6 +1753,7 @@ void OverkillSolarBms2::serial_rx_task() {
                     // // Serial.println("");
                     // // Serial.println("Framing error! Not a start byte!");
                     m_num_rx_errors += 1;
+                    ++m_link_diagnostics.noise_bytes;
                     m_rx_state = BMS_STATE_WAIT_FOR_START_BYTE;
                 }
             }
@@ -1792,9 +1801,10 @@ void OverkillSolarBms2::serial_rx_task() {
                     // Serial.println(c, DEC);
                 #endif
                 if (m_rx_length > BMS_MAX_RX_DATA_LEN) {
-                    // Error
-                    // // Serial.println("");
-                    m_num_rx_errors += 1;
+                    ++m_link_diagnostics.framing_errors;
+                    ++m_num_rx_errors;
+                    m_rx_state = BMS_STATE_WAIT_FOR_START_BYTE;
+                    continue;
                 }
                 if (m_rx_length == 0) {
                     // No data bytes, don't wait for data
@@ -1869,12 +1879,34 @@ void OverkillSolarBms2::serial_rx_task() {
                     }
                 #endif
 
+                if (c != BMS_STOPBYTE) ++m_link_diagnostics.framing_errors;
+                else if (m_rx_checksum != calc_checksum) ++m_link_diagnostics.checksum_errors;
+                else {
+                    m_link_diagnostics.reply_seen = true;
+                    m_link_diagnostics.last_rx_ms = millis();
+                    m_link_diagnostics.last_rx_command = m_rx_cmd_code;
+                    m_link_diagnostics.last_status = m_rx_status;
+                    if (m_rx_status) ++m_link_diagnostics.rejected_frames;
+                    else ++m_link_diagnostics.valid_frames;
+                    if (m_rx_cmd_code == m_link_diagnostics.last_tx_command)
+                        m_link_diagnostics.last_rtt_ms = millis() - m_link_diagnostics.last_tx_ms;
+                }
                 if (m_rx_checksum == calc_checksum && m_rx_status == 0x00) {
                     if (c == BMS_STOPBYTE) {
                         // Everything looks OK, handle the data
                         #ifdef BMS_OPTION_DEBUG_STATE_MACHINE
                             // Serial.println("Got a complete msg");
                         #endif
+                        if (m_rx_cmd_code == 0xFA && m_readonly_waiting &&
+                            m_rx_length == 3 + 2 * m_readonly_count &&
+                            m_rx_data[0] == (uint8_t)(m_readonly_first >> 8) &&
+                            m_rx_data[1] == (uint8_t)m_readonly_first &&
+                            m_rx_data[2] == m_readonly_count) {
+                            for (uint8_t i = 0; i < m_readonly_count; ++i) {
+                                m_readonly_values[i] = ((uint16_t)m_rx_data[3 + i * 2] << 8) | m_rx_data[4 + i * 2];
+                            }
+                            m_readonly_done = true;
+                        }
                         switch (m_rx_cmd_code) {
                             case 0x00:
                                 handle_rx_0x00();
@@ -2061,6 +2093,8 @@ void OverkillSolarBms2::handle_rx_0x01() {
 }
 
 void OverkillSolarBms2::handle_rx_0x03() {
+    if (m_rx_length < 23) { ++m_link_diagnostics.framing_errors; return; }
+    ++m_link_diagnostics.basic_replies;
     #ifdef BMS_OPTION_DEBUG_STATE_MACHINE
         // Serial.println("Got an 0x03 Basic Info msg");
     #endif
@@ -2070,7 +2104,7 @@ void OverkillSolarBms2::handle_rx_0x03() {
     m_0x03_basic_info.rate_capacity     = (uint16_t)(m_rx_data[6]  << 8) | (uint16_t)(m_rx_data[7]);  // 6-7   Rate capacity
     m_0x03_basic_info.cycle_count       = (uint16_t)(m_rx_data[8]  << 8) | (uint16_t)(m_rx_data[9]);  // 8-9   Cycle count
     m_0x03_basic_info.production_date   = (uint16_t)(m_rx_data[10] << 8) | (uint16_t)(m_rx_data[11]);  // 10-11 Production Date
-    m_0x03_basic_info.balance_status    = (uint16_t)(m_rx_data[12] << 8) | (uint16_t)(m_rx_data[13]);  // 12-13, 14-15 Balance Status
+    m_0x03_basic_info.balance_status    = ((uint32_t)m_rx_data[14] << 24) | ((uint32_t)m_rx_data[15] << 16) | ((uint32_t)m_rx_data[12] << 8) | m_rx_data[13];  // 12-13, 14-15 Balance Status
     m_0x03_basic_info.protection_status = (uint16_t)(m_rx_data[16] << 8) | (uint16_t)(m_rx_data[17]);  // 16-17 Protection status
 
     // See if there are any new faults.  If so, then increment the count.
@@ -2094,20 +2128,26 @@ void OverkillSolarBms2::handle_rx_0x03() {
     m_0x03_basic_info.num_cells        = m_rx_data[21];  // 21    # of batteries in series
     m_0x03_basic_info.num_ntcs         = m_rx_data[22];  // 22    # of NTCs
 
-    for (uint8_t i=0; i < __min(BMS_MAX_NTCs, m_0x03_basic_info.num_ntcs); i++) {
-        uint8_t ntc_index = 23 + (i * 2);
-        m_0x03_basic_info.ntc_temps[i] = (uint16_t)(m_rx_data[ntc_index] << 8) | (uint16_t)(m_rx_data[ntc_index + 1]);
+    for (uint8_t i=0; i < BMS_MAX_NTCs; i++) {
+        const uint8_t ntc_index = 23 + (i * 2);
+        m_0x03_basic_info.ntc_temps[i] = i < m_0x03_basic_info.num_ntcs && ntc_index + 1 < m_rx_length
+            ? ((uint16_t)m_rx_data[ntc_index] << 8) | m_rx_data[ntc_index + 1] : 0;
     }
+    m_received_basic = true;
     m_last_0x03_timestamp = millis();
 }
 
 void OverkillSolarBms2::handle_rx_0x04() {
+    if (m_rx_length < 2 || (m_rx_length & 1) || m_rx_length < 2 * __min(BMS_MAX_CELLS, m_0x03_basic_info.num_cells)) { ++m_link_diagnostics.framing_errors; return; }
+    ++m_link_diagnostics.cell_replies;
+    m_cell_frame_bytes = m_rx_length;
     #ifdef BMS_OPTION_DEBUG_STATE_MACHINE
         // Serial.println("Got an 0x04 Cell Voltage msg");
     #endif
     for (uint8_t i=0; i < __min(BMS_MAX_CELLS, m_0x03_basic_info.num_cells); i++) {
         m_0x04_cell_voltages[i] = (uint16_t)(m_rx_data[i * 2] << 8) | (uint16_t)(m_rx_data[(i * 2) + 1]);
     }
+    m_received_cells = true;
     m_last_0x04_timestamp = millis();
 }
 

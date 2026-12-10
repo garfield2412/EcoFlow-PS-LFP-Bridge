@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JBD BMS Parameters</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0f1115;color:#e7e9ee}
+body{margin:0}header{padding:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #293149}
+h1{font-size:20px;margin:0}a{color:#5dd4ff}nav{display:flex;gap:16px}main{padding:18px;max-width:1600px;margin:auto}
+.intro,.card{background:linear-gradient(180deg,#151924,#10131b);border:1px solid #293149;border-radius:14px;padding:16px}
+.intro{margin-bottom:16px}p{line-height:1.5;margin:8px 0}.muted,.raw{color:#9aa3b2;font-size:12px}
+button{padding:10px 16px;border:1px solid #5dd4ff;border-radius:10px;background:#0b0e16;color:#e7e9ee;cursor:pointer;font-size:14px}
+button:disabled{opacity:.5;cursor:wait}progress{width:100%;margin:12px 0;accent-color:#5dd4ff}
+#groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
+h2{font-size:16px;color:#5dd4ff;margin:0 0 12px}.parameter{padding:10px 0;border-top:1px solid #252b3b}
+.label{font-size:13px;color:#b9c3d2}.value{margin-top:4px;font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.raw{margin-top:4px;overflow-wrap:anywhere}.missing{color:#c2a16a}
+</style><link rel="stylesheet" href="/bridge_navigation.css?v=3">
+<script src="/bridge_navigation.js?v=1" defer></script>
+</head><body>
+<header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg>EcoFlow PS LFP Bridge</a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters" aria-current="page">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div></header>
+<main><section class="intro">
+<h1>BMS Parameters</h1>
+<p>Read the stored BMS settings, organized by function.</p>
+<p>Reading takes about a minute. Parameters are read in blocks alongside normal BMS polling. This page does not change any settings.</p>
+<p class="muted">Reference: <a href="https://cdn-files.myshopline.com/file/store/1720492677212/JBD-Smart-BMS-RS485-RS232-UART-Protocl-New-pdf-WiFi.pdf" target="_blank" rel="noopener">JBD protocol V12, 0xFA</a>.
+Register availability depends on the BMS version. IC-specific fields are shown as raw values. This page does not reproduce every JBDTools field.</p>
+<button id="read" type="button">Read parameters</button>
+<progress id="progress" value="0" max="123" aria-label="Progress"></progress>
+<p id="status" role="status" aria-live="polite">Checking connection ...</p>
+<p class="muted" id="age"></p>
+</section><div id="groups"></div></main>
+<script src="/bms_parameters.js?v=2.1.5-garfield.1"></script></body></html>

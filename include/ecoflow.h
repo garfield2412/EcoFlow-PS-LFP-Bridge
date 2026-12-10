@@ -84,3 +84,12 @@ void processEcoFlowCAN(const twai_message_t &rx);
 
 // ---- Returns EcoFlow PowerStream serial from C4 ----
 const char* getPeerSerial();
+
+struct PowerStreamObservation {
+  bool message_seen = false, heartbeat_seen = false;
+  uint32_t message_ms = 0, heartbeat_ms = 0, parsed_messages = 0;
+  uint8_t last_type = 0;
+  char serial[17] = {};
+};
+PowerStreamObservation getPowerStreamObservation();
+uint32_t powerStreamHeartbeatTimeoutMs();

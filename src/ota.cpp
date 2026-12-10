@@ -73,8 +73,10 @@ void otaInit(AsyncWebServer& server) {
       if (index == 0) {
         Serial.printf("OTA: Start '%s' (contentLength=%u)\n",
                       filename.c_str(), (unsigned)request->contentLength());
-        // start with max available size
-        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+        // The web filesystem uses its own partition, never the application slot.
+        const bool filesystem = filename == "spiffs.bin";
+        if (filesystem) SPIFFS.end();
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN, filesystem ? U_SPIFFS : U_FLASH)) {
           Update.printError(Serial);
         }
         // Optional: honor MD5 header if you send it

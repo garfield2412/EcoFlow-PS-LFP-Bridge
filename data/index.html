@@ -253,13 +253,22 @@
     }
 
     .spacer-top{ margin-top:8px; }
+    @media(max-width:650px){
+      main{padding:14px 10px 24px;grid-template-columns:minmax(0,1fr);gap:12px;}
+      .card{min-width:0;padding:14px;border-radius:13px;}
+      .btn{min-height:44px;}
+      input,select{font-size:16px;box-sizing:border-box;max-width:100%;}
+      .row>div{max-width:100%;}
+    }
   </style>
+  <link rel="stylesheet" href="/bms_panel.css?v=2.1.5-garfield.1">
+<link rel="stylesheet" href="/bridge_navigation.css?v=3">
+<script src="/bridge_navigation.js?v=1" defer></script>
 </head>
 
 <body>
-  <header>
-    <div class="brand">EcoFlow PS LFP Bridge</div>
-    <div class="pill"><span id="wDot" class="dot warn"></span><span id="wTxt">WiFi…</span></div>
+  <header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg>EcoFlow PS LFP Bridge</a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/" aria-current="page">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div>
+<div class="bridge-toolbar"><div class="pill"><span id="wDot" class="dot warn"></span><span id="wTxt">WiFi…</span></div>
     <div class="pill"><span id="mDot" class="dot warn"></span><span id="mTxt">MQTT…</span></div>
     <div class="pill"><span id="cDot" class="dot warn"></span><span id="cTxt">CAN…</span></div>
     <div class="pill"><span class="subtle" id="fwTxt"></span></div>
@@ -267,9 +276,7 @@
       <span class="subtle">Connected to</span>
       <span id="psSerial"></span>
     </div>
-    <div class="pill"><span class="subtle" id="ipTxt"></span></div>
-  </header>
-  </header>
+    <div class="pill"><span class="subtle" id="ipTxt"></span></div></div></header>
 
   <main>
     <div class="card">
@@ -330,25 +337,25 @@
     <div class="card">
       <h3>Controls</h3>
       <div id="toggles"></div>
-      <div class="row spacer-top">
-        <a class="link" href="/log">CAN Log</a>
-        <a class="link" href="/debug">Debug Log</a>
-        <a class="link" href="/bms_readings">BMS Live</a>
-        <a class="link" href="/ota_update">OTA</a>
-        <a class="link" href="/reboot">Reboot</a>
-      </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="snapshotCard">
       <h3>BMS snapshot</h3>
+      <div id="snapshotAge" class="bms-meta"></div>
+      <div id="snapshotProtection" class="bms-meta"></div>
       <div class="kv">
         <span>SoC</span><span id="bSoc">—</span>
         <span>Voltage</span><span id="bVolt">—</span>
         <span>Current</span><span id="bCurr">—</span>
         <span>Temperature</span><span id="bTemp">—</span>
-        <span>Min cell (mV)</span><span id="bMin">—</span>
-        <span>Max cell (mV)</span><span id="bMax">—</span>
+        <span>Min cell (mV)</span><span class="bms-extreme"><span id="bMin">—</span><small class="cell-index" id="bMinIndex">—</small></span>
+        <span>Max cell (mV)</span><span class="bms-extreme"><span id="bMax">—</span><small class="cell-index" id="bMaxIndex">—</small></span>
+        <span>Difference (mV)</span><span id="bDelta">—</span>
+        <span>Cell count</span><span id="bCellCount">—</span>
       </div>
+      <label class="cell-zoom"><input type="checkbox" id="bCellZoom">Zoom cell differences</label>
+      <div class="kv" id="bCells" style="margin-top:14px"></div>
+      <div class="scale-note" id="bCellScaleNote">Fixed scale: 0-5 V per cell</div>
       <div class="row" style="margin-top:10px">
         <button class="btn" onclick="refreshBms()">Refresh BMS</button>
         <span class="subtle">Live stream also available in BMS Live page.</span>
@@ -417,6 +424,7 @@
 </body>
 </html>
 
+<script src="/bms_panel.js?v=2.1.5-garfield.1"></script>
 <script>
   // ---------- Toggle definitions (grouped + collapsible) ----------
   const TOGGLE_GROUPS = [
@@ -717,6 +725,7 @@
   }
 
   // ---------- BMS snapshot ----------
+  const snapshotPanel = createBmsPanel({age:'snapshotAge',protection:'snapshotProtection',card:'snapshotCard',count:'bCellCount',min:'bMin',max:'bMax',delta:'bDelta',cells:'bCells',minIndex:'bMinIndex',maxIndex:'bMaxIndex',zoom:'bCellZoom',scaleNote:'bCellScaleNote',volts:false});
   async function refreshBms(){
     const b = await apiGet("/api/bms");
     el("bSoc").textContent = (b.soc ?? "—") + " %";
@@ -725,6 +734,7 @@
     el("bTemp").textContent = (b.temperature ?? "—") + " °C";
     el("bMin").textContent = b.min_cell_mv ?? "—";
     el("bMax").textContent = b.max_cell_mv ?? "—";
+    snapshotPanel.update(b);
   }
 
   // ---------- Forms ----------

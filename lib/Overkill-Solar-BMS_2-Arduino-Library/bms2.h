@@ -114,6 +114,16 @@ typedef struct DelayParamTuple {
 
 
 // 0x03 Basic Info
+struct BmsLinkDiagnostics {
+    uint32_t requests = 0, read_requests = 0, write_requests = 0;
+    uint32_t valid_frames = 0, checksum_errors = 0, framing_errors = 0;
+    uint32_t rejected_frames = 0, noise_bytes = 0, timeouts = 0;
+    uint32_t basic_replies = 0, cell_replies = 0, parameter_blocks = 0;
+    uint32_t last_tx_ms = 0, last_rx_ms = 0, last_rtt_ms = 0;
+    uint8_t last_tx_command = 0, last_rx_command = 0, last_status = 0;
+    bool reply_seen = false;
+};
+
 typedef struct BasicInfo {
     uint16_t voltage;  // The total voltage, stored as units of 10 mV
     int16_t  current;  // The total current, stored in units 10mA
@@ -330,6 +340,13 @@ public:
     uint8_t get_state_of_charge();  // returns the state of charge, in percent (0-100)
     bool get_discharge_mosfet_status();  // Returns true if the discharge FET is enabled
     bool get_charge_mosfet_status();  // Returns true if the charge FET is enabled
+    BmsLinkDiagnostics link_diagnostics() const { return m_link_diagnostics; }
+    bool has_basic_reading() const { return m_received_basic; }
+    bool has_cell_reading() const { return m_received_cells; }
+    uint32_t basic_age_ms() const { return millis() - m_last_0x03_timestamp; }
+    uint32_t cells_age_ms() const { return millis() - m_last_0x04_timestamp; }
+    uint16_t protection_bits() const { return m_0x03_basic_info.protection_status; }
+    uint8_t get_cell_frame_bytes() const { return m_cell_frame_bytes; }
     uint8_t get_num_cells();  // Returns the # of cells in which the BMS is configured for
     uint8_t get_num_ntcs();  // Returns the # of temperature sensors
     float get_ntc_temperature(uint8_t ntc_index);  // Returns the temperature, in celsius, of the specified temp sensor index
@@ -373,6 +390,8 @@ public:
     float    read_temperature_param( uint8_t cmd_code);
     void     write_temperature_param(uint8_t cmd_code, float value, bool save=true);
 
+    // V12 0xFA read-only parameter query; never enters factory mode or writes settings.
+    bool read_parameter_block(uint16_t first, uint8_t count, uint16_t *values);
     bool param_success();
     void param_clear_errors();
 
@@ -600,11 +619,20 @@ public:
     uint8_t get_rx_errors();  // Returns the # of RX errors that have occured while trying to
 
 private:
+    BmsLinkDiagnostics m_link_diagnostics;
+    bool m_readonly_waiting = false;
+    bool m_readonly_done = false;
+    uint16_t m_readonly_first = 0;
+    uint8_t m_readonly_count = 0;
+    uint16_t *m_readonly_values = nullptr;
     bool m_is_initialized;
     Stream* m_serial;  // Reference to the BMS serial port
 
     // ########################################################################
     // Store the data internally in raw format, as received from the BMS.
+    bool m_received_basic = false;
+    bool m_received_cells = false;
+    uint8_t m_cell_frame_bytes = 0;
     BasicInfo m_0x03_basic_info;
     uint16_t  m_0x04_cell_voltages[BMS_MAX_CELLS];
     String    m_0x05_bms_name;

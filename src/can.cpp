@@ -7,6 +7,15 @@ volatile uint32_t can_rx_count   = 0;
 volatile uint32_t can_rx_dropped = 0;
 volatile uint32_t can_decoded    = 0;
 
+static portMUX_TYPE observationMux = portMUX_INITIALIZER_UNLOCKED;
+static CanObservation observation;
+CanObservation getCanObservation() {
+  portENTER_CRITICAL(&observationMux);
+  CanObservation copy = observation;
+  portEXIT_CRITICAL(&observationMux);
+  return copy;
+}
+
 // --- RX queue ---
 QueueHandle_t canRxQ = nullptr;
 
@@ -68,10 +77,10 @@ bool sendCANFrame(uint32_t can_id, const uint8_t* data, uint8_t len) {
   memcpy(msg.data, data, len);
 
   esp_err_t err = twai_transmit(&msg, pdMS_TO_TICKS(100));
-  if (err != ESP_OK) {
-    return false;
-  }
-  return true;
+  portENTER_CRITICAL(&observationMux);
+  if (err == ESP_OK) ++observation.tx_queued; else ++observation.tx_enqueue_failed;
+  portEXIT_CRITICAL(&observationMux);
+  return err == ESP_OK;
 }
 
 // ---------------- Tasks ----------------
@@ -84,6 +93,11 @@ static void canRxTask(void *arg) {
 
     if (r == ESP_OK) {
       can_rx_count++;
+      portENTER_CRITICAL(&observationMux);
+      observation.rx_seen = true;
+      observation.last_rx_ms = millis();
+      observation.last_rx_id = msg.identifier;
+      portEXIT_CRITICAL(&observationMux);
 
       // RX enabled gate (identical logic)
       if (!config.canRxEnabled) {

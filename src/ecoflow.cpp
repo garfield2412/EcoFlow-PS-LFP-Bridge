@@ -11,6 +11,15 @@ const char* getPeerSerial() {
   return SerialPS;
 }
 
+static portMUX_TYPE psObservationMux = portMUX_INITIALIZER_UNLOCKED;
+static PowerStreamObservation psObservation;
+PowerStreamObservation getPowerStreamObservation() {
+  portENTER_CRITICAL(&psObservationMux);
+  PowerStreamObservation copy = psObservation;
+  portEXIT_CRITICAL(&psObservationMux);
+  return copy;
+}
+
 extern volatile uint32_t can_rx_count;
 extern volatile uint32_t can_rx_dropped;
 extern volatile uint32_t can_decoded;
@@ -31,6 +40,7 @@ uint8_t xorCounter; //Incrementing counter for XOR byte
 #ifndef C4_LOSS_TIMEOUT_MS
 #define C4_LOSS_TIMEOUT_MS 800
 #endif
+uint32_t powerStreamHeartbeatTimeoutMs() { return C4_LOSS_TIMEOUT_MS; }
 
 // Action Sequencer definitions
 enum TxAction : uint8_t {
@@ -1176,6 +1186,17 @@ void processEcoFlowCAN(const twai_message_t &rx) {
       streamDebug(dbg);
     }
 
+    portENTER_CRITICAL(&psObservationMux);
+    psObservation.message_seen = true;
+    psObservation.message_ms = millis();
+    ++psObservation.parsed_messages;
+    psObservation.last_type = msg_type;
+    if (msg_type == 0xC4) {
+      psObservation.heartbeat_seen = true;
+      psObservation.heartbeat_ms = millis();
+      memcpy(psObservation.serial, SerialPS, sizeof(psObservation.serial));
+    }
+    portEXIT_CRITICAL(&psObservationMux);
     reset_state();
     return true;
   };

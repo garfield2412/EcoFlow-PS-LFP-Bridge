@@ -175,16 +175,15 @@
       #log{ height: calc(100vh - 170px); }
     }
   </style>
+<link rel="stylesheet" href="/bridge_navigation.css?v=3">
+<script src="/bridge_navigation.js?v=1" defer></script>
 </head>
 <body>
-  <header>
-    <div class="brand">EcoFlow Bridge</div>
-    <button class="btn" onclick="location.href='/'">Home</button>
-    <button class="btn" id="pauseBtn" onclick="togglePause()">Pause</button>
+  <header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg>EcoFlow PS LFP Bridge</a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" aria-current="page" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div>
+<div class="bridge-toolbar"><button class="btn" id="pauseBtn" onclick="togglePause()">Pause</button>
     <button class="btn" onclick="clearLog()">Clear</button>
     <button class="btn primary" onclick="downloadLog()">Download</button>
-    <span id="status" class="pill warn">Connecting…</span>
-  </header>
+    <span id="status" class="pill warn">Connecting…</span></div></header>
 
   <div class="log-wrap">
     <div class="log-card">

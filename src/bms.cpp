@@ -1,5 +1,6 @@
 #include "bms.h"
 #include "config.h"
+#include "bms_parameters.h"
 
 #include <math.h>
 
@@ -139,6 +140,7 @@ void bmsLoopTick() {
   bmsTimer = millis();
 
   bms.main_task(true);
+  bmsParametersTick();
 
   // --- Charging runtime estimation ---
   float soc = bms.get_state_of_charge();

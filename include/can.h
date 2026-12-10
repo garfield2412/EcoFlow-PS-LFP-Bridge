@@ -30,3 +30,9 @@ bool canTryInitAndStart();
 
 // ---- CAN Frame EcoFlow sender ----
 bool sendCANFrame(uint32_t can_id, const uint8_t* data, uint8_t len);
+
+struct CanObservation {
+  bool rx_seen = false;
+  uint32_t last_rx_ms = 0, last_rx_id = 0, tx_queued = 0, tx_enqueue_failed = 0;
+};
+CanObservation getCanObservation();

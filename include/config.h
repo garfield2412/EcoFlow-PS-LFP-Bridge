@@ -2,7 +2,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 
-#define FW_VERSION "2.1.0"
+#define FW_VERSION "2.1.5-garfield.1"
 
 // RS485
 #define RS485_TX 22
