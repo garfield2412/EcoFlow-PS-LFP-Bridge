@@ -80,10 +80,18 @@ function createBmsPanel(ids) {
       container.replaceChildren(); fields.length = 0;
       cells.forEach((_, i) => {
         const label = document.createElement('span'); label.className = 'bms-cell-label';
+        const number = document.createElement('span'); number.textContent = `Cell ${String(i + 1).padStart(2, '0')}`;
+        const lowBadge = document.createElement('span'); lowBadge.className = 'bms-extremum bms-extremum-low';
+        lowBadge.textContent = '\u2193'; lowBadge.title = 'Lowest cell voltage'; lowBadge.hidden = true;
+        lowBadge.setAttribute('role','img'); lowBadge.setAttribute('aria-label',lowBadge.title);
+        const highBadge = document.createElement('span'); highBadge.className = 'bms-extremum bms-extremum-high';
+        highBadge.textContent = '\u2191'; highBadge.title = 'Highest cell voltage'; highBadge.hidden = true;
+        highBadge.setAttribute('role','img'); highBadge.setAttribute('aria-label',highBadge.title);
+        label.append(number, lowBadge, highBadge);
         const value = document.createElement('span'); value.className = 'bms-cell';
         const fill = document.createElement('span'); fill.className = 'bms-bar'; fill.setAttribute('aria-hidden', 'true');
         const text = document.createElement('span'); text.className = 'bms-cell-text';
-        value.append(fill, text); container.append(label, value); fields.push({label, value, fill, text});
+        value.append(fill, text); container.append(label, value); fields.push({lowBadge, highBadge, value, fill, text});
       });
     }
     cells.forEach((mv, i) => {
@@ -92,7 +100,8 @@ function createBmsPanel(ids) {
       f.fill.style.width = valid ? `${Math.max(0, Math.min(100, (mv-scale.min)/(scale.max-scale.min)*100))}%` : '0%';
       f.value.setAttribute('style', '--cell-fill:' + f.fill.style.width);
       const low = valid && mv === d.min_cell_mv, high = valid && mv === d.max_cell_mv;
-      f.label.textContent = `Cell ${String(i + 1).padStart(2, '0')}` + (low && high ? ' / Min & Max' : low ? ' / Min' : high ? ' / Max' : '');
+      f.lowBadge.hidden = !low;
+      f.highBadge.hidden = !high;
       f.value.classList.toggle('bms-low', low); f.value.classList.toggle('bms-high', high);
       const balancing = Array.isArray(d.balancing) && d.balancing[i] === true;
       f.value.classList.toggle('bms-balancing', balancing);

@@ -25,3 +25,9 @@
 .kv .bms-cell-text{grid-area:1/2;text-align:right;color:#9ce5ff;text-shadow:none;font-size:12px}
 .bms-low .bms-cell-text{color:#ffcf80}.bms-high .bms-cell-text{color:#91ebc0}
 .bms-balancing{grid-template-columns:minmax(0,1fr) 10ch;box-shadow:none}
+
+.bms-cell-label{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.bms-extremum{display:inline-grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;border-radius:50%;font-size:12px;line-height:1;font-weight:700}
+.bms-extremum[hidden]{display:none}
+.bms-extremum-low{color:#ffcf80;background:#47341e}
+.bms-extremum-high{color:#91ebc0;background:#163c35}
