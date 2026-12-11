@@ -104,6 +104,14 @@ function createBmsDashboard(panel){
     const now=performance.now(),messageAge=lastMessage===null?null:now-lastMessage;
     get('stale').textContent=messageAge===null?'Waiting for data':messageAge<3000?'Receiving':`${Math.floor(messageAge/1000)} s since last message`;
     const fresh=lastData&&Number.isFinite(lastData.basic_age_ms)&&lastData.basic_age_ms+now-receivedAt<=10000;
+    const cells = lastData?.cells_mv;
+    const freshCells = fresh && Number.isFinite(lastData.cells_age_ms) &&
+      lastData.cells_age_ms + now - receivedAt <= 10000;
+    const completeCells = freshCells && Array.isArray(cells) && cells.length > 0 &&
+      cells.every(mv => Number.isFinite(mv) && mv > 0);
+    get('averageCellVal').textContent = completeCells
+      ? (cells.reduce((sum, mv) => sum + mv, 0) / cells.length / 1000).toFixed(3) + ' V'
+      : '\u2014';
     if(!fresh)get('flowState').textContent=lastData?'Data stale':'Waiting for data';
     else if(!Number.isFinite(lastData.current))get('flowState').textContent='Current unavailable';
     else get('flowState').textContent=Math.abs(lastData.current)<.02?'Idle':lastData.current>0?'Charging':'Discharging';
@@ -170,10 +178,23 @@ function createBmsDashboard(panel){
   get('historyDetails').addEventListener('toggle',paint);
   get('reconnect').addEventListener('click',()=>{retry=500;connect();});
   get('clearHistory').addEventListener('click',clearHistory);
-  const timer=setInterval(tick,1000);
-  const resize=()=>{if(!document.hidden)paint();};window.addEventListener('resize',resize);
-  const visibility=()=>{if(!document.hidden)tick();};document.addEventListener('visibilitychange',visibility);
-  window.addEventListener('pagehide',()=>{closed=true;clearTimeout(retryTimer);clearInterval(timer);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);if(socket)socket.close();},{once:true});
-  connect();tick();
+  let timer;
+  const resize=()=>{if(!document.hidden)paint();};
+  const visibility=()=>{if(!document.hidden)tick();};
+  function resume(){
+    closed=false;retry=500;
+    timer=setInterval(tick,1000);
+    window.addEventListener('resize',resize);
+    document.addEventListener('visibilitychange',visibility);
+    connect();tick();
+  }
+  window.addEventListener('pagehide',()=>{
+    closed=true;clearTimeout(retryTimer);clearInterval(timer);
+    window.removeEventListener('resize',resize);
+    document.removeEventListener('visibilitychange',visibility);
+    const previous=socket;socket=null;if(previous)previous.close();
+  });
+  window.addEventListener('pageshow',event=>{if(event.persisted&&closed)resume();});
+  resume();
   return {history,render,clearHistory};
 }

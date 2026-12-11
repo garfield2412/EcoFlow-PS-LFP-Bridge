@@ -57,7 +57,7 @@ function createBmsPanel(ids) {
     const known = Number.isFinite(basicAge) && Number.isInteger(d.protection_bits);
     protectionKnown = known;
     protectionText = known ? bmsProtectionText(d.protection_bits) : 'Protection status unavailable';
-    protectionEl.classList.toggle('bms-warning', known && d.protection_bits !== 0);
+    protectionEl.classList.toggle('bms-protection-active', known && d.protection_bits !== 0);
     lastData=d;
     renderCells(d);
     tick();
@@ -79,18 +79,20 @@ function createBmsPanel(ids) {
       const container = get(ids.cells);
       container.replaceChildren(); fields.length = 0;
       cells.forEach((_, i) => {
-        const label = document.createElement('span'); label.textContent = `Cell ${i + 1}`;
+        const label = document.createElement('span'); label.className = 'bms-cell-label';
         const value = document.createElement('span'); value.className = 'bms-cell';
         const fill = document.createElement('span'); fill.className = 'bms-bar'; fill.setAttribute('aria-hidden', 'true');
         const text = document.createElement('span'); text.className = 'bms-cell-text';
-        value.append(fill, text); container.append(label, value); fields.push({value, fill, text});
+        value.append(fill, text); container.append(label, value); fields.push({label, value, fill, text});
       });
     }
     cells.forEach((mv, i) => {
       const f = fields[i], valid = Number.isFinite(mv);
       f.text.textContent = valid ? `${(mv / 1000).toFixed(3)} V` : '—';
       f.fill.style.width = valid ? `${Math.max(0, Math.min(100, (mv-scale.min)/(scale.max-scale.min)*100))}%` : '0%';
+      f.value.setAttribute('style', '--cell-fill:' + f.fill.style.width);
       const low = valid && mv === d.min_cell_mv, high = valid && mv === d.max_cell_mv;
+      f.label.textContent = `Cell ${String(i + 1).padStart(2, '0')}` + (low && high ? ' / Min & Max' : low ? ' / Min' : high ? ' / Max' : '');
       f.value.classList.toggle('bms-low', low); f.value.classList.toggle('bms-high', high);
       const balancing = Array.isArray(d.balancing) && d.balancing[i] === true;
       f.value.classList.toggle('bms-balancing', balancing);

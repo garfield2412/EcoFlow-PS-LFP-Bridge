@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MQTT Setup | EcoFlow PS LFP Bridge</title>
+<link rel="stylesheet" href="/bms_live.css?v=dashboard3">
+<link rel="stylesheet" href="/bridge_navigation.css?v=3">
+<style>
+.mqtt-main{display:block;max-width:640px}.mqtt-form{display:grid;gap:12px;margin:20px 0}
+.mqtt-form label{display:block;margin-bottom:4px}
+.mqtt-form input,.mqtt-form select{width:100%;padding:10px;border:1px solid #53667f;border-radius:8px;font:inherit}
+</style></head><body>
+<header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg>EcoFlow PS LFP Bridge</a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/wifi_setup.html">Wi-Fi Setup</a><a class="nav-link" href="/mqtt_setup.html" aria-current="page">MQTT Setup</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div>
+</header>
+<main class="mqtt-main"><div class="card">
+      <h3>MQTT Setup</h3>
+      <form id="netForm" class="mqtt-form">
+        <div style="min-width:160px">
+          <label for="mhost">MQTT Host</label><input name="mhost" id="mhost" placeholder="192.168.1.10">
+        </div>
+        <div>
+          <label for="mport">MQTT Port</label><input name="mport" id="mport" type="number" value="1883">
+        </div>
+        <div style="min-width:140px">
+          <label for="muser">MQTT User</label><input name="muser" id="muser">
+        </div>
+        <div style="min-width:140px">
+          <label for="mpass">MQTT Pass</label><input name="mpass" id="mpass" type="password">
+        </div>
+        <div style="min-width:160px">
+          <label for="mbase">Base topic</label><input name="mbase" id="mbase" value="ecoflow_bridge">
+        </div>
+        <div>
+          <label for="men">MQTT enabled</label><select name="men" id="men">
+            <option value="true">true</option>
+            <option value="false">false</option>
+          </select>
+        </div>
+        <div class="row" style="align-self:flex-end">
+          <button class="btn primary" type="submit" disabled>Save MQTT</button>
+        </div>
+      </form>
+      <div class="subtle">
+        <span id="netStatus" role="status"></span>
+      </div>
+    </div>
+  </main>
+<script src="/bridge_navigation.js?v=1"></script>
+<script>
+const el = id => document.getElementById(id);
+async function loadMqttSettings() {
+  const status = el('netStatus');
+  status.textContent = 'Loading MQTT settings...';
+  try {
+    const response = await fetch('/api/state', {cache:'no-store', signal:AbortSignal.timeout(6000)});
+    if (!response.ok) throw new Error('Settings unavailable');
+    const {mqtt} = await response.json();
+    if (!mqtt) throw new Error('Settings unavailable');
+    el('mhost').value = mqtt.host ?? '';
+    el('mport').value = mqtt.port ?? 1883;
+    el('muser').value = mqtt.user ?? '';
+    el('mpass').value = mqtt.pass ?? '';
+    el('mbase').value = mqtt.base ?? 'ecoflow_bridge';
+    el('men').value = String(Boolean(mqtt.enabled));
+    el('netForm').querySelector('button').disabled = false;
+    status.textContent = '';
+  } catch {
+    status.textContent = 'Could not load MQTT settings. Reload this page to retry.';
+  }
+}
+  el("netForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const status = el("netStatus");
+    const button = event.target.querySelector('button[type="submit"]');
+    button.disabled = true;
+    status.textContent = "Saving...";
+    try {
+      const response = await fetch("/api/net", {
+        method: "POST",
+        body: new URLSearchParams(new FormData(event.target))
+      });
+      if (!response.ok || !(await response.json()).ok) throw new Error("Save failed");
+      status.textContent = "MQTT settings saved.";
+
+    } catch {
+      status.textContent = "Could not save MQTT settings.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+loadMqttSettings();
+</script></body></html>

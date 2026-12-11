@@ -102,6 +102,33 @@ void setupServerRoutes(AsyncWebServer &server) {
   bmsParametersRoutes(server);
   monitoringRoutes(server);
 
+  server.on("/api/wifi/scan", HTTP_GET, [](AsyncWebServerRequest* request) {
+    const int count = WiFi.scanComplete();
+    if (count == WIFI_SCAN_RUNNING) {
+      request->send(202, "application/json", "{}");
+      return;
+    }
+    if (count == WIFI_SCAN_FAILED) {
+      const int started = WiFi.scanNetworks(true);
+      request->send(started == WIFI_SCAN_RUNNING ? 202 : 503, "application/json", "{}");
+      return;
+    }
+    String json = "[";
+    bool first = true;
+    for (int i = 0; i < count && i < 40; ++i) {
+      const String ssid = WiFi.SSID(i);
+      if (ssid.isEmpty()) continue;
+      if (!first) json += ',';
+      first = false;
+      json += "{\"ssid\":\"" + jsonEscape(ssid) + "\",\"rssi\":" + String(WiFi.RSSI(i)) + "}";
+    }
+    json += ']';
+    WiFi.scanDelete();
+    auto* response = request->beginResponse(200, "application/json", json);
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
+
   server.on("/api/wifi", HTTP_POST, [](AsyncWebServerRequest* r){
     auto getS = [&](const char* n)->String{
       return r->hasParam(n, true) ? r->getParam(n, true)->value() : String();

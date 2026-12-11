@@ -39,7 +39,7 @@ assert.match(elements.protection.textContent,/Last known/);assert.ok(elements.da
 update([3300],2,{basic_age_ms:12000,cells_age_ms:0});assert.match(elements.age.textContent,/STALE/);
 update([3300],2,{basic_age_ms:0,cells_age_ms:12000});assert.match(elements.age.textContent,/STALE/);
 update([3300],2);assert.match(elements.protection.textContent,/Cell undervoltage/);
-assert.ok(!elements.card.classList.contains('bms-stale'));assert.ok(elements.protection.classList.contains('bms-warning'));
+assert.ok(!elements.card.classList.contains('bms-stale'));assert.ok(elements.protection.classList.contains('bms-protection-active'));
 for(let bit=0;bit<13;bit++) {c.bits=1<<bit;assert.doesNotMatch(vm.runInContext('bmsProtectionText(bits)',c),/No active/)}
 c.bits=0x2000;assert.match(vm.runInContext('bmsProtectionText(bits)',c),/Unknown protection/);
 update(Array(16).fill(3300));assert.equal(elements.cells.children.length,32);assert.equal(elements.delta.textContent,'0 mV');

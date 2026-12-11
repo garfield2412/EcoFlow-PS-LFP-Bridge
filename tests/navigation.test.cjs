@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.join(__dirname,'..','data');
-const expected=['/','/bms_readings','/bms_parameters','/events','/diagnostics','/powerstream','/log','/debug','/ota_update'];
-for(const [file,active] of [['index.html','/'],['bms_readings.html','/bms_readings'],['bms_parameters.html','/bms_parameters'],['canlog_streaming.html','/log'],['debug_streaming.html','/debug'],['ota_update.html','/ota_update'],['events.html','/events'],['diagnostics.html','/diagnostics'],['powerstream.html','/powerstream']]){
+const expected=['/','/bms_readings','/bms_parameters','/events','/diagnostics','/powerstream','/log','/debug','/wifi_setup.html','/mqtt_setup.html','/ota_update'];
+for(const [file,active] of [['index.html','/'],['bms_readings.html','/bms_readings'],['bms_parameters.html','/bms_parameters'],['canlog_streaming.html','/log'],['debug_streaming.html','/debug'],['ota_update.html','/ota_update'],['events.html','/events'],['diagnostics.html','/diagnostics'],['powerstream.html','/powerstream'],['wifi_setup.html','/wifi_setup.html'],['mqtt_setup.html','/mqtt_setup.html']]){
  const html=fs.readFileSync(path.join(root,file),'utf8');
  assert.equal((html.match(/<header\b/g)||[]).length,1,file);assert.equal((html.match(/<\/header>/g)||[]).length,1,file);
  const nav=html.match(/<nav class="bridge-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
@@ -17,4 +17,4 @@ for(const [file,active] of [['index.html','/'],['bms_readings.html','/bms_readin
  if(file==='index.html'){const controls=html.slice(html.indexOf('<h3>Controls'),html.indexOf('id="snapshotCard"'));assert.ok(!controls.includes('href='));for(const id of ['wDot','mDot','cDot','fwTxt','psSerial','ipTxt'])assert.ok(html.includes('id="'+id+'"'))}
  if(file.includes('streaming'))assert.ok(html.includes('id="pauseBtn"'));
 }
-console.log('PASS: identical links across nine pages, current-page state, separate reboot action, preserved status/log controls, valid scripts');
+console.log('PASS: identical links across eleven pages, current-page state, separate reboot action, preserved status/log controls, valid scripts');

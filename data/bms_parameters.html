@@ -13,19 +13,44 @@ button:disabled{opacity:.5;cursor:wait}progress{width:100%;margin:12px 0;accent-
 h2{font-size:16px;color:#5dd4ff;margin:0 0 12px}.parameter{padding:10px 0;border-top:1px solid #252b3b}
 .label{font-size:13px;color:#b9c3d2}.value{margin-top:4px;font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .raw{margin-top:4px;overflow-wrap:anywhere}.missing{color:#c2a16a}
+.parameter-editor {
+  display:inline-flex; align-items:center; max-width:100%;
+  margin:5px 0 2px; border:1px solid #415774; border-radius:8px;
+  background:#101a28; color:#e7edf7;
+}
+.parameter-editor[hidden] {display:none}
+.parameter-editor:focus-within {border-color:#5dd4ff; outline:2px solid #5dd4ff55; outline-offset:2px}
+.parameter-editor input {
+  box-sizing:border-box; width:8ch; min-height:44px; padding:6px 0 6px 10px;
+  border:0; border-radius:8px; background:transparent; color:inherit;
+  font:inherit; font-size:16px; font-variant-numeric:tabular-nums;
+}
+.parameter-editor input:focus {outline:none}
+.parameter-editor span {padding:0 10px 0 7px; color:#aabed5; font-size:12px}
+.parameter-editor-hint {display:block; margin-top:3px}
+.parameter-editor-hint:empty {display:none}
+.parameter-editor:not(:focus-within) + .parameter-editor-hint[data-step-only] {display:none}
+.parameter-editor input[aria-invalid="true"] {color:#ffabab}
 </style><link rel="stylesheet" href="/bridge_navigation.css?v=3">
 <script src="/bridge_navigation.js?v=1" defer></script>
 </head><body>
-<header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg>EcoFlow PS LFP Bridge</a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters" aria-current="page">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div></header>
+<header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg>EcoFlow PS LFP Bridge</a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters" aria-current="page">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/wifi_setup.html">Wi-Fi Setup</a><a class="nav-link" href="/mqtt_setup.html">MQTT Setup</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div></header>
 <main><section class="intro">
 <h1>BMS Parameters</h1>
 <p>Read the stored BMS settings, organized by function.</p>
-<p>Reading takes about a minute. Parameters are read in blocks alongside normal BMS polling. This page does not change any settings.</p>
+<p>Reading takes about a minute. Parameters are read in blocks alongside normal BMS polling. Nominal capacity is editable after a parameter read.</p>
 <p class="muted">Reference: <a href="https://cdn-files.myshopline.com/file/store/1720492677212/JBD-Smart-BMS-RS485-RS232-UART-Protocl-New-pdf-WiFi.pdf" target="_blank" rel="noopener">JBD protocol V12, 0xFA</a>.
 Register availability depends on the BMS version. IC-specific fields are shown as raw values. This page does not reproduce every JBDTools field.</p>
 <button id="read" type="button">Read parameters</button>
 <progress id="progress" value="0" max="123" aria-label="Progress"></progress>
 <p id="status" role="status" aria-live="polite">Checking connection ...</p>
 <p class="muted" id="age"></p>
+</section>
+<section class="card intro" id="capacityTest" hidden aria-label="Parameter changes">
+<p id="changeCount" role="status">0 unsaved changes</p>
+<button id="capacityWrite" type="button" disabled>Save changes</button>
+<button id="discardChanges" type="button" disabled>Discard changes</button>
+<button id="capacityExport" type="button">Export current parameters</button>
+<p id="capacityResult" role="status"></p>
 </section><div id="groups"></div></main>
-<script src="/bms_parameters.js?v=2.1.5-garfield.1"></script></body></html>
+<script src="/bms_parameters.js?v=inline-editor3"></script></body></html>

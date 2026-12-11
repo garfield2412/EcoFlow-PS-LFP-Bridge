@@ -267,8 +267,8 @@
 </head>
 
 <body>
-  <header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg>EcoFlow PS LFP Bridge</a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/" aria-current="page">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div>
-<div class="bridge-toolbar"><div class="pill"><span id="wDot" class="dot warn"></span><span id="wTxt">WiFi…</span></div>
+  <header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg>EcoFlow PS LFP Bridge</a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/" aria-current="page">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/wifi_setup.html">Wi-Fi Setup</a><a class="nav-link" href="/mqtt_setup.html">MQTT Setup</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div>
+<div class="bridge-toolbar"><a class="pill link" href="/wifi_setup.html">Wi-Fi Setup</a><div class="pill"><span id="wDot" class="dot warn"></span><span id="wTxt">WiFi…</span></div>
     <div class="pill"><span id="mDot" class="dot warn"></span><span id="mTxt">MQTT…</span></div>
     <div class="pill"><span id="cDot" class="dot warn"></span><span id="cTxt">CAN…</span></div>
     <div class="pill"><span class="subtle" id="fwTxt"></span></div>
@@ -348,9 +348,9 @@
         <span>Voltage</span><span id="bVolt">—</span>
         <span>Current</span><span id="bCurr">—</span>
         <span>Temperature</span><span id="bTemp">—</span>
-        <span>Min cell (mV)</span><span class="bms-extreme"><span id="bMin">—</span><small class="cell-index" id="bMinIndex">—</small></span>
-        <span>Max cell (mV)</span><span class="bms-extreme"><span id="bMax">—</span><small class="cell-index" id="bMaxIndex">—</small></span>
-        <span>Difference (mV)</span><span id="bDelta">—</span>
+        <span>Lowest cell (mV)</span><span class="bms-extreme"><span id="bMin">—</span><small class="cell-index" id="bMinIndex">—</small></span>
+        <span>Highest cell (mV)</span><span class="bms-extreme"><span id="bMax">—</span><small class="cell-index" id="bMaxIndex">—</small></span>
+        <span>Cell voltage spread (mV)</span><span id="bDelta">—</span>
         <span>Cell count</span><span id="bCellCount">—</span>
       </div>
       <label class="cell-zoom"><input type="checkbox" id="bCellZoom">Zoom cell differences</label>
@@ -362,57 +362,7 @@
       </div>
     </div>
 
-    <div class="card">
-      <h3>WiFi + MQTT setup</h3>
-      <form id="netForm" class="row">
-        <div style="min-width:160px">
-          <label>WiFi SSID</label>
-          <input name="ssid" id="ssid">
-        </div>
-        <div style="min-width:160px">
-          <label>WiFi Password</label>
-          <input name="pass" id="pass" type="password">
-        </div>
-        <div style="min-width:160px">
-          <label>MQTT Host</label>
-          <input name="mhost" id="mhost" placeholder="192.168.1.10">
-        </div>
-        <div>
-          <label>MQTT Port</label>
-          <input name="mport" id="mport" type="number" value="1883">
-        </div>
-        <div style="min-width:140px">
-          <label>MQTT User</label>
-          <input name="muser" id="muser">
-        </div>
-        <div style="min-width:140px">
-          <label>MQTT Pass</label>
-          <input name="mpass" id="mpass" type="password">
-        </div>
-        <div style="min-width:160px">
-          <label>Base topic</label>
-          <input name="mbase" id="mbase" value="ecoflow_bridge">
-        </div>
-        <div>
-          <label>MQTT enabled</label>
-          <select name="men" id="men">
-            <option value="true">true</option>
-            <option value="false">false</option>
-          </select>
-        </div>
-        <div class="row" style="align-self:flex-end">
-          <button class="btn primary" type="submit">Save network</button>
-        </div>
-      </form>
-      <div class="subtle">
-        <span id="netStatus"></span>
-        <span id="apHint">
-          When WiFi can’t connect, the device will broadcast an AP named
-          <b>EcoFlowBridge-<span id="devIdAp">XXXX</span></b>.
-        </span>
-      </div>
-    </div>
-  </main>
+    </main>
     <footer style="text-align:center; padding:10px 0 18px;">
     <span class="subtle">
       Project on
@@ -551,9 +501,6 @@
       el("fwTxt").textContent = ver ? ("ESP FW " + ver) : "";
     }
 
-    if (el("devIdAp") && st.deviceId) {
-      el("devIdAp").textContent = st.deviceId;
-    }
 
     // Clear any previous network status message
     if (el("netStatus")) {
@@ -582,15 +529,7 @@
       }
     }
     
-    el("ssid").value  = st.wifi?.ssid ?? "";
-    el("pass").value  = st.wifi?.pass ?? "";
 
-    el("mhost").value = st.mqtt?.host || "";
-    el("mport").value = st.mqtt?.port || 1883;
-    el("muser").value = st.mqtt?.user || "";
-    el("mpass").value = st.mqtt?.pass || "";
-    el("mbase").value = st.mqtt?.base || "ecoflow_bridge";
-    el("men").value   = String(!!mEn);
 
     const devId = st.deviceId || "";
     const apNameEl = el("apName");
@@ -744,79 +683,6 @@
     const body = new URLSearchParams(fd);
     await fetch("/update_param", {method:"POST", body});
     refreshAll();
-  });
-
-  el("netForm").addEventListener("submit", async (e)=>{
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const body = new URLSearchParams(fd);
-
-    let statusEl = el("netStatus");
-    if (statusEl) {
-      statusEl.textContent = "Saving…";
-      statusEl.style.color = "#9aa3b2";
-    }
-
-    try {
-      const res = await fetch("/api/net", {
-        method: "POST",
-        body
-      });
-      const data = await res.json();
-
-      if (!statusEl) statusEl = el("netStatus");
-
-      const wifiChanged = !!data.wifi_changed;
-      const staOk       = !!data.sta_ok;
-      const staIp       = data.sta_ip || "";
-
-      if (wifiChanged) {
-        if (staOk) {
-          // Build nice status message including new IP if known
-          let msg = "Connected successfully";
-          if (staIp) msg += " (" + staIp + ")";
-          msg += ", now rebooting…";
-
-          if (statusEl) {
-            statusEl.textContent = msg;
-            statusEl.style.color = "#19c37d";
-          }
-
-          // Where to go after reboot
-          const targetUrl = staIp
-            ? (location.protocol + "//" + staIp)
-            : null;
-
-          // Trigger reboot on the current origin (AP or old STA IP)
-          setTimeout(() => { fetch("/reboot"); }, 800);
-
-          // After some time for reboot+reconnect, jump to the new IP if we know it
-          if (targetUrl) {
-            setTimeout(() => {
-              window.location.href = targetUrl;
-            }, 7000); // ~7s grace for reboot & DHCP
-          }
-        } else {
-          if (statusEl) {
-            statusEl.textContent = "WiFi connection failed (wrong SSID or password?)";
-            statusEl.style.color = "#ef4146";
-          }
-        }
-      } else {
-        // Only MQTT changed
-        if (statusEl) {
-          statusEl.textContent = "MQTT settings saved.";
-          statusEl.style.color = "#9aa3b2";
-        }
-      }
-    } catch (err) {
-      if (statusEl) {
-        statusEl.textContent = "Error saving network settings.";
-        statusEl.style.color = "#ef4146";
-      }
-    }
-    // Refresh UI after a short delay (after connection / error handling)
-    setTimeout(refreshAll, 1500);
   });
 
   // ---------- Boot ----------

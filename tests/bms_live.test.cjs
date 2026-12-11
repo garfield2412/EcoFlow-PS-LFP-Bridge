@@ -1,10 +1,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-const root=path.join(__dirname,'..'),elements={},sockets=[],intervals=[];
+const root=path.join(__dirname,'..'),elements={},sockets=[],intervals=[],windowEvents={};
 let now=0;
 function element(){const classes=new Set();return {classList:{toggle(name,on){on?classes.add(name):classes.delete(name)},contains(name){return classes.has(name)}},children:[],replaceChildren(){this.children=[]},append(...nodes){this.children.push(...nodes)},textContent:'',hidden:false,style:{},attributes:{},width:0,height:0,handlers:{},addEventListener(k,f){this.handlers[k]=f},setAttribute(k,v){this.attributes[k]=v},getBoundingClientRect(){return {width:480}},getContext(){return ctx}}}
 const ctx=new Proxy({},{get(target,key){return target[key]||(()=>{})},set(target,key,value){target[key]=value;return true}});
 class Socket{constructor(){sockets.push(this)}close(){this.closed=true;if(this.onclose)this.onclose()}}
-const c={performance:{now:()=>now},document:{createElement:element,hidden:false,getElementById(id){return elements[id]||=element()},addEventListener(){},removeEventListener(){}},window:{devicePixelRatio:1,addEventListener(){},removeEventListener(){}},location:{protocol:'http:',host:'test'},WebSocket:Socket,setInterval(fn){intervals.push(fn);return intervals.length},clearInterval(){},setTimeout(){return 1},clearTimeout(){}};
+const c={performance:{now:()=>now},document:{createElement:element,hidden:false,getElementById(id){return elements[id]||=element()},addEventListener(){},removeEventListener(){}},window:{devicePixelRatio:1,addEventListener(type,fn){windowEvents[type]=fn},removeEventListener(type){delete windowEvents[type]}},location:{protocol:'http:',host:'test'},WebSocket:Socket,setInterval(fn){intervals.push(fn);return intervals.length},clearInterval(){},setTimeout(){return 1},clearTimeout(){}};
 vm.createContext(c);vm.runInContext(fs.readFileSync(path.join(root,'data/bms_live.js'),'utf8'),c);
 const History=vm.runInContext('BmsHistory',c),range=vm.runInContext('bmsChartRange',c),history=new History(3);
 const sample={voltage:26.3,current:0,basic_age_ms:100};
@@ -21,6 +21,15 @@ assert.equal(elements.flowState.textContent,'Waiting for data');assert.ok(!eleme
 sockets[0].onmessage({data:'[BMS] hello'});assert.equal(updates,0);
 const d={soc:75,voltage:26.3,current:2,temperature:20.1,temperatures_c:[20.1,21.5,null],remaining_capacity_ah:40.25,nominal_capacity_ah:60,cycle_count:8,charge_mosfet:true,discharge_mosfet:false,balancing:[false,true],chgruntime:12,disruntime:30,basic_age_ms:100,cells_age_ms:100};
 sockets[0].onmessage({data:JSON.stringify(d)});
+dashboard.render({...d,cells_mv:[3200,3300,3400]});
+assert.equal(elements.averageCellVal.textContent,'3.300 V');
+dashboard.render({...d,cells_mv:[3200,null,3400]});
+assert.equal(elements.averageCellVal.textContent,'\u2014');
+dashboard.render({...d,cells_mv:[3200,3300,3400],cells_age_ms:11000});
+assert.equal(elements.averageCellVal.textContent,'\u2014');
+dashboard.clearHistory();
+sockets[0].onmessage({data:JSON.stringify(d)});
+
 assert.equal(elements.socVal.textContent,'75 %');assert.equal(elements.socArc.attributes['stroke-dasharray'],'75 100');
 assert.equal(elements.powerVal.textContent,'52.6 W');assert.equal(elements.flowState.textContent,'Charging');assert.ok(elements.voltageEmpty.hidden);
 assert.equal(elements.remainingVal.textContent,'40.25 Ah');assert.equal(elements.nominalVal.textContent,'60.00 Ah');assert.equal(elements.cyclesVal.textContent,'8');
@@ -43,5 +52,14 @@ const mobile=vm.runInContext('createBmsDashboard(panel)',c);assert.equal(element
 mobile.render(d);assert.equal(mobile.history.count,1);assert.equal(elements.historyDetails.open,false);
 elements.historyDetails.open=true;elements.historyDetails.handlers.toggle();assert.ok(elements.voltageEmpty.hidden);
 mobile.render(d);assert.equal(elements.historyDetails.open,true);
+const cachedSocket=sockets.at(-1),socketCount=sockets.length;
+windowEvents.pagehide({persisted:true});
+assert.ok(cachedSocket.closed);
+assert.equal(typeof windowEvents.pageshow,'function');
+windowEvents.pageshow({persisted:true});
+assert.equal(sockets.length,socketCount+1);
+assert.equal(mobile.history.count,1);
+windowEvents.pageshow({persisted:true});
+assert.equal(sockets.length,socketCount+1);
 const html=fs.readFileSync(path.join(root,'data/bms_readings.html'),'utf8');for(const id of Object.keys(elements))assert.ok(html.includes('id="'+id+'"'),'missing '+id);
 console.log('PASS: bounded/deduplicated history, stale samples, chart ranges, SOC/temperature history and missing values, capacity/MOS/balance/sensors, signed power/flow, clearing, reconnect, DOM integration');

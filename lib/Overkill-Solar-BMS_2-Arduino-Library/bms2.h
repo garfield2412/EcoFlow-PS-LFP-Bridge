@@ -391,6 +391,7 @@ public:
     void     write_temperature_param(uint8_t cmd_code, float value, bool save=true);
 
     // V12 0xFA read-only parameter query; never enters factory mode or writes settings.
+    bool write_nominal_capacity(uint16_t value, bool &sessionClosed);
     bool read_parameter_block(uint16_t first, uint8_t count, uint16_t *values);
     bool param_success();
     void param_clear_errors();
@@ -620,6 +621,8 @@ public:
 
 private:
     BmsLinkDiagnostics m_link_diagnostics;
+    int m_test_ack = -1;
+    bool m_test_ack_received = false;
     bool m_readonly_waiting = false;
     bool m_readonly_done = false;
     uint16_t m_readonly_first = 0;

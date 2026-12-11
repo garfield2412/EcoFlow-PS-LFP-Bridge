@@ -1553,6 +1553,31 @@ void OverkillSolarBms2::write_temperature_param(uint8_t cmd_code, float value, b
 }
 
 
+bool OverkillSolarBms2::write_nominal_capacity(uint16_t value, bool &sessionClosed) {
+    sessionClosed = false;
+    auto command = [&](uint8_t code, uint8_t *payload, uint8_t len) {
+        serial_rx_task();
+        m_test_ack = code;
+        m_test_ack_received = false;
+        write(BMS_WRITE, code, payload, len);
+        const uint32_t started = millis();
+        while (!m_test_ack_received && millis() - started < 500) {
+            serial_rx_task();
+            delay(1);
+        }
+        m_test_ack = -1;
+        return m_test_ack_received;
+    };
+    uint8_t enter[] = {0x56, 0x78};
+    if (!command(0x00, enter, sizeof(enter))) return false;
+    uint8_t data[] = {0, 0, 1, (uint8_t)(value >> 8), (uint8_t)value};
+    const bool written = command(0xFA, data, sizeof(data));
+    // Attempt to close the session even if the write acknowledgement was lost.
+    uint8_t exit[] = {0x28, 0x28};
+    sessionClosed = command(0x01, exit, sizeof(exit));
+    return written && sessionClosed;
+}
+
 bool OverkillSolarBms2::read_parameter_block(uint16_t first, uint8_t count, uint16_t *values) {
     if (!values || !count || count > 16 || (3 + 2 * count) > BMS_MAX_RX_DATA_LEN) return false;
     m_readonly_first = first;
@@ -1897,6 +1922,12 @@ void OverkillSolarBms2::serial_rx_task() {
                         #ifdef BMS_OPTION_DEBUG_STATE_MACHINE
                             // Serial.println("Got a complete msg");
                         #endif
+                        if (m_rx_cmd_code == m_test_ack &&
+                            (m_test_ack == 0xFA
+                                ? m_rx_length == 3 && m_rx_data[0] == 0 && m_rx_data[1] == 0 && m_rx_data[2] == 1
+                                : m_rx_length == 0)) {
+                            m_test_ack_received = true;
+                        }
                         if (m_rx_cmd_code == 0xFA && m_readonly_waiting &&
                             m_rx_length == 3 + 2 * m_readonly_count &&
                             m_rx_data[0] == (uint8_t)(m_readonly_first >> 8) &&

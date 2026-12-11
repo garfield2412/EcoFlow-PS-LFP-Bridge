@@ -186,3 +186,15 @@ browser localStorage and synchronized across tabs; storage failures fall back
 to the current page. This only changes navigation visibility, not device
 settings or direct-page access. Switching it off does not interrupt an open
 expert page or change logging/monitoring behavior.
+
+The BMS Live page reconnects automatically when restored from the browser's back/forward cache and keeps its in-memory chart history. See [the audit notes](docs/repository-audit.md) for remaining firmware and UI findings.
+
+The Live view prioritizes pack voltage and power beside state of charge. Cell rows separate the voltage text from the bar and label the lowest and highest readings. Active BMS protections appear above the Live gauges.
+
+Open **Wi-Fi Setup** from the main navigation to connect the bridge to a router. The same page is available from the bridge access point. Home shows connection status. Open **MQTT Setup** in the main navigation to configure the broker.
+
+In **Wi-Fi Setup**, use **Find Wi-Fi networks** and select an SSID before entering its password. Hidden networks can be entered manually.
+
+BMS Live shows the mean voltage across all reported cells when every cell reading is available and fresh.
+
+**Nominal capacity** is the editable BMS parameter. See [the save workflow](docs/jbd-parameter-editing.md#production-workflow) for inline editing, browser confirmation, and readback.

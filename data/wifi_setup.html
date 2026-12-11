@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wi-Fi Setup | EcoFlow PS LFP Bridge</title>
+<link rel="stylesheet" href="/bms_live.css?v=dashboard3">
+<link rel="stylesheet" href="/bridge_navigation.css?v=3">
+<style>
+.wifi-main{display:block;max-width:640px}.wifi-form{display:grid;gap:12px;margin:20px 0}
+.wifi-form input,.wifi-form select{width:100%;padding:10px;border:1px solid #53667f;border-radius:8px;font:inherit}
+.wifi-form button{justify-self:start;min-height:44px}.wifi-main a.link{color:#5dd4ff;text-decoration:underline}
+</style></head><body>
+<header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg>EcoFlow PS LFP Bridge</a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/wifi_setup.html" aria-current="page">Wi-Fi Setup</a><a class="nav-link" href="/mqtt_setup.html">MQTT Setup</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div>
+</header>
+<main class="wifi-main"><section class="card">
+<h1>Wi-Fi Setup</h1>
+<p id="network" class="subtle">Checking connection...</p>
+<form id="wifiForm" class="wifi-form">
+<button type="button" class="btn" id="scan">Find Wi-Fi networks</button>
+<span id="scanStatus" role="status" class="subtle"></span>
+<label for="networks">Available networks</label>
+<select id="networks" disabled><option value="">Select a network</option></select>
+<label for="ssid">Network name (SSID)</label>
+<input id="ssid" name="ssid" required autocomplete="off">
+<label for="pass">Wi-Fi password</label>
+<input id="pass" name="pass" type="password" autocomplete="new-password" aria-describedby="passwordHint">
+<span id="passwordHint" class="subtle">Leave blank for an open network.</span>
+<button class="btn" type="submit">Save and connect</button>
+</form>
+<p id="wifiStatus" role="status"></p><a id="newAddress" class="link" hidden></a>
+<p class="subtle">If the current connection drops, look for the bridge at its new address in your router or reconnect to the EcoFlowBridge access point.</p>
+</section></main>
+<script src="/bridge_navigation.js?v=1"></script>
+<script>
+const form = document.getElementById('wifiForm');
+const status = document.getElementById('wifiStatus');
+const network = document.getElementById('network');
+const address = document.getElementById('newAddress');
+const scan = document.getElementById('scan');
+const scanStatus = document.getElementById('scanStatus');
+const networks = document.getElementById('networks');
+networks.addEventListener('change', () => {
+  if (!networks.value) return;
+  form.elements.ssid.value = networks.value;
+  form.elements.pass.focus();
+});
+scan.addEventListener('click', async () => {
+  scan.disabled = true;
+  networks.disabled = true;
+  scanStatus.textContent = 'Scanning...';
+  try {
+    for (let attempt = 0; attempt < 15; attempt++) {
+      const response = await fetch('/api/wifi/scan', {cache:'no-store', signal:AbortSignal.timeout(6000)});
+      if (response.status === 202) {
+        await new Promise(resolve => setTimeout(resolve, 750));
+        continue;
+      }
+      if (!response.ok) throw new Error('Scan failed');
+      const results = await response.json();
+      const names = new Set();
+      networks.replaceChildren(new Option('Select a network', ''));
+      for (const {ssid,rssi} of results.sort((a,b) => b.rssi-a.rssi)) {
+        if (names.has(ssid)) continue;
+        names.add(ssid);
+        networks.add(new Option(ssid + ' (' + rssi + ' dBm)', ssid));
+      }
+      networks.disabled = names.size === 0;
+      scanStatus.textContent = names.size ? names.size + ' networks found.' : 'No networks found.';
+      return;
+    }
+    throw new Error('Scan timed out');
+  } catch {
+    scanStatus.textContent = 'Scan unavailable. Try again or enter the network name manually.';
+  } finally {
+    scan.disabled = false;
+  }
+});
+async function connection() {
+  const response = await fetch('/api/net', {cache:'no-store', signal:AbortSignal.timeout(6000)});
+  if (!response.ok) throw new Error('Connection status unavailable');
+  const data = await response.json();
+  network.textContent = [data.mode, data.ssid, data.ip].filter(Boolean).join(' / ');
+  return data;
+}
+connection().catch(() => { network.textContent = 'Connection status unavailable.'; });
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const body = new URLSearchParams(new FormData(form));
+  const ssid = body.get('ssid');
+  if (!ssid || new TextEncoder().encode(ssid).length > 32) {
+    status.textContent = 'Enter a network name of up to 32 bytes.';
+    return;
+  }
+  const button = form.querySelector('button[type=submit]');
+  button.disabled = true;
+  address.hidden = true;
+  status.textContent = 'Saving and connecting...';
+  try {
+    const response = await fetch('/api/wifi', {method:'POST', body, signal:AbortSignal.timeout(12000)});
+    if (!response.ok || !(await response.json()).ok) throw new Error('Save not confirmed');
+    form.elements.pass.value = '';
+    for (let attempt = 0; attempt < 8; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1250));
+      const data = await connection().catch(() => null);
+      if (data?.ssid === ssid && ['STA','AP+STA'].includes(data.mode) &&
+          /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(data.ip) && data.ip !== '0.0.0.0') {
+        status.textContent = 'Connected to ' + ssid + '.';
+        address.href = 'http://' + data.ip + '/';
+        address.textContent = 'Open bridge at ' + data.ip;
+        address.hidden = false;
+        return;
+      }
+    }
+    status.textContent = 'Settings saved. Connection has not been confirmed.';
+  } catch {
+    status.textContent = 'Save could not be confirmed. Check the bridge connection before retrying.';
+  } finally {
+    button.disabled = false;
+  }
+});
+</script></body></html>
