@@ -10,7 +10,8 @@ for(const [file,active] of [['index.html','/'],['bms_readings.html','/bms_readin
  assert.equal(links.find(x=>x[2].includes('aria-current="page"'))[1],active);
  assert.equal((html.match(/href="\/reboot"/g)||[]).length,1);assert.ok(!nav.includes('/reboot'));
  assert.ok(html.includes('/bridge_navigation.css?v=3'));
- assert.ok(html.includes('id="expertMode"'));assert.ok(html.includes('/bridge_navigation.js?v=1'));
+ assert.equal((html.match(/data-bridge-name/g)||[]).length,1,file);
+ assert.ok(html.includes('id="expertMode"'));assert.ok(html.includes('/bridge_navigation.js?v=3'));
  const expert=new Set(['/events','/diagnostics','/powerstream','/log','/debug']);
  for(const link of links){assert.equal(link[2].includes('data-expert'),expert.has(link[1]));assert.equal(/\bhidden\b/.test(link[2]),expert.has(link[1]));}
  for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);

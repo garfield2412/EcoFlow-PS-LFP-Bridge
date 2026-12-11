@@ -14,6 +14,28 @@ static uint32_t wifiNextRetryMs = 0;
 // sticky AP until new creds
 static bool apHold = false;
 
+bool validBridgeHostname(const String &hostname) {
+  const size_t length = hostname.length();
+  if (!length || length > 63 || hostname[0] == '-' || hostname[length - 1] == '-') return false;
+  for (size_t i = 0; i < length; ++i) {
+    const char c = hostname[i];
+    if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
+  }
+  return true;
+}
+
+String bridgeHostname() {
+  Preferences store;
+  if (!store.begin("net", true)) return "";
+  return store.getString("hostname", "");
+}
+
+bool saveBridgeHostname(const String &hostname) {
+  if (!validBridgeHostname(hostname)) return false;
+  Preferences store;
+  return store.begin("net", false) && store.putString("hostname", hostname) == hostname.length();
+}
+
 void loadWiFiConfig() {
   prefs.begin("net", true);
   net.wifiSsid = prefs.getString("ssid", "");
@@ -69,6 +91,8 @@ bool startSTA(uint32_t timeoutMs) {
   wifi_mode_t m = WiFi.getMode();
   bool apAlreadyUp = (m == WIFI_MODE_AP || m == WIFI_MODE_APSTA);
 
+  const String hostname = bridgeHostname();
+  if (validBridgeHostname(hostname)) WiFi.setHostname(hostname.c_str());
   WiFi.mode(apAlreadyUp ? WIFI_AP_STA : WIFI_STA);
 
   WiFi.begin(net.wifiSsid.c_str(), net.wifiPass.c_str());

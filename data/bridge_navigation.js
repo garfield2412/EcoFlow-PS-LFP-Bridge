@@ -18,3 +18,17 @@
     if(event.key===key||event.key===null)apply(event.newValue==='1');
   });
 })();
+
+// The configured hostname is shared by every page and contains no credentials.
+window.refreshBridgeHostname = async function () {
+  const response = await fetch('/api/hostname', {cache:'no-store'});
+  if (!response.ok) throw new Error('Hostname unavailable');
+  const {hostname, active_hostname} = await response.json();
+  document.querySelectorAll('[data-bridge-name]').forEach(label => {
+    const title = hostname || 'EcoFlow PS LFP Bridge';
+    label.textContent = title;
+    label.closest('a').setAttribute('aria-label',title+' home');
+  });
+  return hostname || active_hostname || "";
+};
+if (typeof fetch === 'function') window.refreshBridgeHostname().catch(() => {});

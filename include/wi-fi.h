@@ -24,3 +24,7 @@ void ensureWiFi();
 
 // Helper used by web routes after saving creds
 void wifiCredsUpdatedKick();
+
+String bridgeHostname();
+bool validBridgeHostname(const String &hostname);
+bool saveBridgeHostname(const String &hostname);

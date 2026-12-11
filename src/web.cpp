@@ -99,6 +99,31 @@ static void formatCellReadings(char *out, size_t capacity) {
 }
 
 void setupServerRoutes(AsyncWebServer &server) {
+  server.on("/api/hostname", HTTP_GET, [](AsyncWebServerRequest *request) {
+    const String hostname = bridgeHostname();
+    const char *active = WiFi.isConnected() ? WiFi.STA.getHostname() : nullptr;
+    if (!active || !*active) active = WiFi.getHostname();
+    const String activeHostname = active ? active : "";
+    auto *response = request->beginResponse(200, "application/json",
+        "{\"hostname\":\"" + jsonEscape(hostname) +
+        "\",\"active_hostname\":\"" + jsonEscape(activeHostname) + "\"}");
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
+  server.on("/api/hostname", HTTP_POST, [](AsyncWebServerRequest *request) {
+    if (!request->hasHeader("X-Bridge-Settings") || !request->hasParam("hostname", true)) {
+      request->send(400);
+      return;
+    }
+    String hostname = request->getParam("hostname", true)->value();
+    hostname.trim();
+    hostname.toLowerCase();
+    if (!validBridgeHostname(hostname)) {
+      request->send(400);
+      return;
+    }
+    request->send(saveBridgeHostname(hostname) ? 204 : 500);
+  });
   bmsParametersRoutes(server);
   monitoringRoutes(server);
 

@@ -198,3 +198,5 @@ In **Wi-Fi Setup**, use **Find Wi-Fi networks** and select an SSID before enteri
 BMS Live shows the mean voltage across all reported cells when every cell reading is available and fresh.
 
 **Nominal capacity** is the editable BMS parameter. See [the save workflow](docs/jbd-parameter-editing.md#production-workflow) for inline editing, browser confirmation, and readback.
+
+Set **Bridge hostname** in **Wi-Fi Setup** to name the shared web header and advertise that name to your router on the next Wi-Fi connection.

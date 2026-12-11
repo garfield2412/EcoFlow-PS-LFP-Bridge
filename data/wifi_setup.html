@@ -9,10 +9,19 @@
 .wifi-form input,.wifi-form select{width:100%;padding:10px;border:1px solid #53667f;border-radius:8px;font:inherit}
 .wifi-form button{justify-self:start;min-height:44px}.wifi-main a.link{color:#5dd4ff;text-decoration:underline}
 </style></head><body>
-<header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg>EcoFlow PS LFP Bridge</a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/wifi_setup.html" aria-current="page">Wi-Fi Setup</a><a class="nav-link" href="/mqtt_setup.html">MQTT Setup</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div>
+<header class="bridge-header"><div class="bridge-top"><a class="bridge-brand" href="/" aria-label="EcoFlow PS LFP Bridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="17" height="12" rx="3"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></svg><span data-bridge-name>EcoFlow PS LFP Bridge</span></a><nav class="bridge-nav" aria-label="Main navigation"><a class="nav-link" href="/">Home</a><a class="nav-link" href="/bms_readings">BMS Live</a><a class="nav-link" href="/bms_parameters">BMS Parameters</a><a class="nav-link" href="/events" data-expert hidden>Events</a><a class="nav-link" href="/diagnostics" data-expert hidden>RS485</a><a class="nav-link" href="/powerstream" data-expert hidden>PowerStream</a><a class="nav-link" href="/log" data-expert hidden>CAN Log</a><a class="nav-link" href="/debug" data-expert hidden>Debug Log</a><a class="nav-link" href="/wifi_setup.html" aria-current="page">Wi-Fi Setup</a><a class="nav-link" href="/mqtt_setup.html">MQTT Setup</a><a class="nav-link" href="/ota_update">OTA</a></nav><label class="bridge-expert"><input id="expertMode" type="checkbox" role="switch"><span>Expert Mode</span></label><a class="bridge-action" href="/reboot" title="Restart the ESP bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Reboot</a></div>
 </header>
 <main class="wifi-main"><section class="card">
 <h1>Wi-Fi Setup</h1>
+<form id="hostnameForm" class="wifi-form">
+<label for="hostname">Bridge hostname</label>
+<input id="hostname" name="hostname" placeholder="ecoflow-bridge" maxlength="63"
+       pattern="[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?" required
+       autocapitalize="none" spellcheck="false" aria-describedby="hostnameHint">
+<span id="hostnameHint" class="subtle">Use letters, numbers and hyphens. The router sees the new name after the bridge reconnects.</span>
+<button class="btn" type="submit">Save hostname</button>
+<span id="hostnameStatus" role="status"></span>
+</form>
 <p id="network" class="subtle">Checking connection...</p>
 <form id="wifiForm" class="wifi-form">
 <button type="button" class="btn" id="scan">Find Wi-Fi networks</button>
@@ -29,8 +38,32 @@
 <p id="wifiStatus" role="status"></p><a id="newAddress" class="link" hidden></a>
 <p class="subtle">If the current connection drops, look for the bridge at its new address in your router or reconnect to the EcoFlowBridge access point.</p>
 </section></main>
-<script src="/bridge_navigation.js?v=1"></script>
+<script src="/bridge_navigation.js?v=3"></script>
 <script>
+const hostnameForm = document.getElementById('hostnameForm');
+const hostnameStatus = document.getElementById('hostnameStatus');
+window.refreshBridgeHostname().then(name => {
+  const field = hostnameForm.elements.hostname;
+  if (!field.value && name) field.value = name;
+}).catch(() => {hostnameStatus.textContent = 'Could not load hostname.';});
+hostnameForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = hostnameForm.querySelector('button');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/hostname', {
+      method:'POST', headers:{'X-Bridge-Settings':'hostname'},
+      body:new URLSearchParams(new FormData(hostnameForm))
+    });
+    if (!response.ok) throw new Error('Hostname save failed');
+    hostnameStatus.textContent = 'Hostname saved. The router will see it after reconnecting.';
+    hostnameForm.elements.hostname.value = await window.refreshBridgeHostname();
+  } catch {
+    hostnameStatus.textContent = 'Could not confirm the hostname. Check the name and try again.';
+  } finally {
+    button.disabled = false;
+  }
+});
 const form = document.getElementById('wifiForm');
 const status = document.getElementById('wifiStatus');
 const network = document.getElementById('network');
